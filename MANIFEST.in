@@ -1,4 +1,6 @@
-include aladin_lite_react_component/aladin-lite.js
+include aladin_lite_react_component/aladin.min.js
+include aladin_lite_react_component/aladin.min.css
+include aladin_lite_react_component/jquery-1.12.4.min.js
 include aladin_lite_react_component/aladin-lite.COPYING
 include aladin_lite_react_component/aladin_lite_react_component.min.js
 include aladin_lite_react_component/aladin_lite_react_component.min.js.map

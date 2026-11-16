@@ -66,9 +66,14 @@ _js_dist.extend(
 _js_dist.extend(
     [
         {
-            # Aladin Lite 3.8.1 is an ES module. Dash must serve the file,
-            # and the React component imports it. It is not a classic script.
-            'relative_package_path': 'aladin-lite.js',
+            # Aladin Lite v2 plus jQuery. Dash serves the files; the React
+            # component loads them as classic scripts in order.
+            'relative_package_path': 'jquery-1.12.4.min.js',
+            'namespace': package_name,
+            'dynamic': True,
+        },
+        {
+            'relative_package_path': 'aladin.min.js',
             'namespace': package_name,
             'dynamic': True,
         },
@@ -86,7 +91,12 @@ _js_dist.extend(
     ]
 )
 
-_css_dist = []
+_css_dist = [
+    {
+        'relative_package_path': 'aladin.min.css',
+        'namespace': package_name,
+    }
+]
 
 
 for _component in __all__:

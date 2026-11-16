@@ -2,23 +2,15 @@
 
 aladin lite react component is a Dash component library.
 
-## Version 0.0.4
+## Version 0.0.5
 
-The component embeds [Aladin Lite](https://github.com/cds-astro/aladin-lite) 3.8.1. Dash serves `aladin_lite_react_component/aladin-lite.js` from this package. The page does not load the viewer from `aladin.u-strasbg.fr` or `aladin.cds.unistra.fr`. Aladin Lite 3.8.1 is GPL-3; its licence is `aladin_lite_react_component/aladin-lite.COPYING`. Leave the Aladin logo in the view.
+The component embeds [Aladin Lite](https://github.com/cds-astro/aladin-lite) **v2** (canvas, dated 2020-08-24 in the bundled script), not v3 WebGL. Dash serves `aladin.min.js`, `aladin.min.css`, and `jquery-1.12.4.min.js` from this package. The page does not load the viewer from `aladin.u-strasbg.fr`. Aladin Lite is GPL-3; its licence is `aladin_lite_react_component/aladin-lite.COPYING`. Leave the Aladin logo in the view.
 
-The sky opens on **DSS coloured China**:
+The sky opens on **DSS coloured China** (a direct HiPS URL, not a CDS survey id):
 
 `https://hips.china-vo.org/m/CDS_P_DSS2_color`
 
-Aladin's own survey menu stays in place. Three mirror rows are added to it:
-
-| Name | URL |
-| --- | --- |
-| DSS coloured China | `https://hips.china-vo.org/m/CDS_P_DSS2_color` |
-| 2MASS coloured China | `https://hips.china-vo.org/m/CDS_P_2MASS_color` |
-| SDSS9 coloured China | `https://hips.china-vo.org/m/CDS_P_SDSS9_color` |
-
-The ESA copy of DSS coloured, `https://skies.esac.esa.int/DSSColor`, is left commented in `src/lib/components/AladinLiteReactComponent.react.js`. These addresses are direct HiPS URLs. A CDS name such as `P/DSS2/color` asks the Strasbourg server for the tiles.
+Startup telemetry to Strasbourg is off (`log: false`).
 
 After editing that source file, rebuild and reinstall. The running app serves the built `aladin_lite_react_component.min.js`, not the React source:
 
