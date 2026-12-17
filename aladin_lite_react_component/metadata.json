@@ -18,6 +18,30 @@
         "returns": null
       },
       {
+        "name": "fillCatalog",
+        "docblock": null,
+        "modifiers": [],
+        "params": [
+          {
+            "name": "catalog",
+            "type": null
+          }
+        ],
+        "returns": null
+      },
+      {
+        "name": "drawShapes",
+        "docblock": null,
+        "modifiers": [],
+        "params": [
+          {
+            "name": "aladin",
+            "type": null
+          }
+        ],
+        "returns": null
+      },
+      {
         "name": "updateSelectedStar",
         "docblock": null,
         "modifiers": [],
@@ -135,9 +159,109 @@
           }
         },
         "required": false,
-        "description": "list of Marked objects.",
+        "description": "list of Marked objects. A new list replaces the old one without a restart of Aladin.",
         "defaultValue": {
           "value": "[]",
+          "computed": false
+        }
+      },
+      "shapes": {
+        "type": {
+          "name": "arrayOf",
+          "value": {
+            "name": "shape",
+            "value": {
+              "type": {
+                "name": "enum",
+                "value": [
+                  {
+                    "value": "'circle'",
+                    "computed": false
+                  },
+                  {
+                    "value": "'line'",
+                    "computed": false
+                  }
+                ],
+                "description": "'circle' needs ra, dec and radius; 'line' needs points.",
+                "required": true
+              },
+              "ra": {
+                "name": "number",
+                "required": false
+              },
+              "dec": {
+                "name": "number",
+                "required": false
+              },
+              "radius": {
+                "name": "number",
+                "required": false
+              },
+              "points": {
+                "name": "arrayOf",
+                "value": {
+                  "name": "arrayOf",
+                  "value": {
+                    "name": "number"
+                  }
+                },
+                "description": "Two or more [ra, dec] pairs.",
+                "required": false
+              },
+              "color": {
+                "name": "string",
+                "description": "CSS colour, 'red' if not given.",
+                "required": false
+              },
+              "lineWidth": {
+                "name": "number",
+                "description": "Pixels, 2 if not given.",
+                "required": false
+              }
+            }
+          }
+        },
+        "required": false,
+        "description": "Circles and lines drawn over the sky. All positions and the radius are in degrees.\nA new list replaces the old one.",
+        "defaultValue": {
+          "value": "[]",
+          "computed": false
+        }
+      },
+      "survey": {
+        "type": {
+          "name": "shape",
+          "value": {
+            "url": {
+              "name": "string",
+              "required": true
+            },
+            "maxOrder": {
+              "name": "number",
+              "description": "hips_order in the file \"properties\" at that address.",
+              "required": true
+            },
+            "name": {
+              "name": "string",
+              "required": false
+            },
+            "frame": {
+              "name": "string",
+              "description": "'equatorial' (if not given) or 'galactic'.",
+              "required": false
+            },
+            "imgFormat": {
+              "name": "string",
+              "description": "'jpg' (if not given) or 'png'.",
+              "required": false
+            }
+          }
+        },
+        "required": false,
+        "description": "Sky image: a HiPS given by its address. Without it DSS coloured of China-VO is shown.",
+        "defaultValue": {
+          "value": "null",
           "computed": false
         }
       },

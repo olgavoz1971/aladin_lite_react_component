@@ -3,7 +3,29 @@ import PropTypes from 'prop-types';
 
 // Direct HiPS URL (not a CDS survey id). v2 would otherwise fetch tiles from
 // alasky.u-strasbg.fr, which this machine often cannot resolve.
-const ALADIN_LITE_SURVEY = 'https://hips.china-vo.org/m/CDS_P_DSS2_color';
+const DEFAULT_SURVEY = {
+    name: 'DSS coloured China',
+    url: 'https://hips.china-vo.org/m/CDS_P_DSS2_color',
+    maxOrder: 9,
+};
+
+// A.imageLayer omits maxOrder; v2 then does Math.min(n, null) === 0
+// and draws no tiles at a typical Discovery FOV.
+function makeSurvey(survey) {
+    const {name, url, maxOrder, frame, imgFormat} = survey || DEFAULT_SURVEY;
+    return new HpxImageSurvey(
+        url,
+        name || url,
+        url,
+        frame || 'equatorial',
+        maxOrder,
+        {imgFormat: imgFormat || 'jpg'},
+    );
+}
+
+function sameValue(first, second) {
+    return JSON.stringify(first) === JSON.stringify(second);
+}
 
 function packageAssetUrl(filename) {
     const scripts = document.getElementsByTagName('script');
@@ -81,6 +103,7 @@ class AladinLiteReactComponent extends Component {
         this.handleStarClick = this.handleStarClick.bind(this);
         this.handleFieldClick = this.handleFieldClick.bind(this);
         this.handleDoubleClick = this.handleDoubleClick.bind(this);
+        this.overlays = {}; // one Aladin overlay per colour and line width
         this.state = {
             aladinInstance: null,
             catalog: null,
@@ -105,36 +128,33 @@ class AladinLiteReactComponent extends Component {
 
     componentDidUpdate(prevProps) {
         if (this.state.aladinInstance) {
+            if (!sameValue(prevProps.survey, this.props.survey)) {
+                this.state.aladinInstance.setImageSurvey(makeSurvey(this.props.survey));
+            }
             if (prevProps.target !== this.props.target) {
                 this.state.aladinInstance.gotoObject(this.props.target);
             }
             if (prevProps.fov !== this.props.fov) {
                 this.state.aladinInstance.setFoV(this.props.fov);
             }
-            if (prevProps.stars !== this.props.stars) {
+            const newStars = !sameValue(prevProps.stars, this.props.stars);
+            if (newStars) {
                 this.updateCatalog();
             }
+            if (!sameValue(prevProps.shapes, this.props.shapes)) {
+                this.drawShapes(this.state.aladinInstance);
+            }
 
-            if (prevProps.selectedStar !== this.props.selectedStar) {
+            if (newStars || prevProps.selectedStar !== this.props.selectedStar) {
                 this.updateSelectedStar();
             }
         }
     }
 
     scriptLoaded() {
-        const {target, fov, stars} = this.props;
-        // A.imageLayer omits maxOrder; v2 then does Math.min(n, null) === 0
-        // and draws no tiles at a typical Discovery FOV. DSS coloured is order 9.
-        const survey = new HpxImageSurvey(
-            'DSS-China',
-            'DSS coloured China',
-            ALADIN_LITE_SURVEY,
-            'equatorial',
-            9,
-            {imgFormat: 'jpg'},
-        );
+        const {target, fov, survey} = this.props;
         const params = {
-            survey: survey,
+            survey: makeSurvey(survey),
             showReticle: true,
             showSimbadPointerControl: false,
             fov: fov,
@@ -149,11 +169,9 @@ class AladinLiteReactComponent extends Component {
                         shape: 'square',
                   });
 
-        (stars || []).forEach(star => {
-              cat.addSources([A.source(star.ra, star.dec, {name: star.name})]);
-        });
-
         aladin.addCatalog(cat);
+        this.fillCatalog(cat);
+        this.drawShapes(aladin);
         cat.onClick = this.handleStarClick;
         aladin.on('click', this.handleFieldClick);
 
@@ -162,8 +180,39 @@ class AladinLiteReactComponent extends Component {
     }
 
     updateCatalog() {
-        const { stars } = this.props;
-        void stars;
+        const { catalog } = this.state;
+        catalog.removeAll();
+        this.fillCatalog(catalog);
+        catalog.reportChange(); // removeAll alone does not redraw
+    }
+
+    fillCatalog(catalog) {
+        const stars = this.props.stars || [];
+        catalog.addSources(stars.map(star => A.source(star.ra, star.dec, {name: star.name})));
+    }
+
+    // Aladin Lite v2 paints all shapes of an overlay in one colour and cannot remove
+    // an overlay. So there is one for every colour and line width, emptied and used again.
+    drawShapes(aladin) {
+        Object.values(this.overlays).forEach(overlay => {
+            overlay.removeAll();
+            overlay.reportChange();
+        });
+        (this.props.shapes || []).forEach(shape => {
+            const color = shape.color || 'red';
+            const lineWidth = shape.lineWidth || 2;
+            const key = `${color} ${lineWidth}`;
+            if (!this.overlays[key]) {
+                this.overlays[key] = A.graphicOverlay({name: `Shapes ${key}`, color, lineWidth});
+                aladin.addOverlay(this.overlays[key]);
+            }
+            const style = {color, lineWidth};
+            if (shape.type === 'circle') {
+                this.overlays[key].add(A.circle(shape.ra, shape.dec, shape.radius, style));
+            } else {
+                this.overlays[key].add(A.polyline(shape.points, style));
+            }
+        });
     }
 
     updateSelectedStar() {
@@ -206,6 +255,9 @@ class AladinLiteReactComponent extends Component {
             const ra = object.ra;
             const dec = object.dec;
             const name = object.data.name
+            // Aladin deselects the star before it reports a second click on it. The
+            // same name does not change selectedStar, so nothing would select it again.
+            object.select();
             if (setProps) {
                 setProps({ selectedStar: { ra, dec, name } });
             }
@@ -230,6 +282,8 @@ AladinLiteReactComponent.defaultProps = {
     height: 500,
     target: '03 47 00.00 +24 07 00.0',
     stars: [],
+    shapes: [],
+    survey: null,
     fov: 2,
     selectedStar: null,
     clickedCoordinates: null,
@@ -263,13 +317,59 @@ AladinLiteReactComponent.propTypes = {
     fov: PropTypes.number,
 
     /**
-     * list of Marked objects.
+     * list of Marked objects. A new list replaces the old one without a restart of Aladin.
      */
     stars: PropTypes.arrayOf(PropTypes.shape({
         ra: PropTypes.number.isRequired,
         dec: PropTypes.number.isRequired,
         name: PropTypes.string
     })),
+
+    /**
+     * Circles and lines drawn over the sky. All positions and the radius are in degrees.
+     * A new list replaces the old one.
+     */
+    shapes: PropTypes.arrayOf(PropTypes.shape({
+        /**
+         * 'circle' needs ra, dec and radius; 'line' needs points.
+         */
+        type: PropTypes.oneOf(['circle', 'line']).isRequired,
+        ra: PropTypes.number,
+        dec: PropTypes.number,
+        radius: PropTypes.number,
+        /**
+         * Two or more [ra, dec] pairs.
+         */
+        points: PropTypes.arrayOf(PropTypes.arrayOf(PropTypes.number)),
+        /**
+         * CSS colour, 'red' if not given.
+         */
+        color: PropTypes.string,
+        /**
+         * Pixels, 2 if not given.
+         */
+        lineWidth: PropTypes.number,
+    })),
+
+    /**
+     * Sky image: a HiPS given by its address. Without it DSS coloured of China-VO is shown.
+     */
+    survey: PropTypes.shape({
+        url: PropTypes.string.isRequired,
+        /**
+         * hips_order in the file "properties" at that address.
+         */
+        maxOrder: PropTypes.number.isRequired,
+        name: PropTypes.string,
+        /**
+         * 'equatorial' (if not given) or 'galactic'.
+         */
+        frame: PropTypes.string,
+        /**
+         * 'jpg' (if not given) or 'png'.
+         */
+        imgFormat: PropTypes.string,
+    }),
 
     selectedStar: PropTypes.shape({
         ra: PropTypes.number,
