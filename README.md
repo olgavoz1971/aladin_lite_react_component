@@ -2,6 +2,13 @@
 
 aladin lite react component is a Dash component library.
 
+## Version 0.0.7
+
+- Fix: `stars`, `shapes` or `selectedStar` given while Aladin was still loading were sometimes
+  never drawn (after a page reload with an empty browser cache). The Aladin instance and its
+  catalogue are now kept on the component itself, not in React state, which is applied later.
+- A `selectedStar` given before Aladin is ready is selected once it is.
+
 ## Version 0.0.6
 
 New, and optional (older pages work as before):

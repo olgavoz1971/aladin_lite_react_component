@@ -104,11 +104,11 @@ class AladinLiteReactComponent extends Component {
         this.handleFieldClick = this.handleFieldClick.bind(this);
         this.handleDoubleClick = this.handleDoubleClick.bind(this);
         this.overlays = {}; // one Aladin overlay per colour and line width
-        this.state = {
-            aladinInstance: null,
-            catalog: null,
-            selectedStar: null
-        };
+        // Kept on the object, not in React state: state is applied later, and props that
+        // arrive in between would find no Aladin and never be drawn.
+        this.aladin = null;
+        this.catalog = null;
+        this.selectedSource = null;
     }
 
     componentDidMount() {
@@ -127,22 +127,22 @@ class AladinLiteReactComponent extends Component {
     }
 
     componentDidUpdate(prevProps) {
-        if (this.state.aladinInstance) {
+        if (this.aladin) {
             if (!sameValue(prevProps.survey, this.props.survey)) {
-                this.state.aladinInstance.setImageSurvey(makeSurvey(this.props.survey));
+                this.aladin.setImageSurvey(makeSurvey(this.props.survey));
             }
             if (prevProps.target !== this.props.target) {
-                this.state.aladinInstance.gotoObject(this.props.target);
+                this.aladin.gotoObject(this.props.target);
             }
             if (prevProps.fov !== this.props.fov) {
-                this.state.aladinInstance.setFoV(this.props.fov);
+                this.aladin.setFoV(this.props.fov);
             }
             const newStars = !sameValue(prevProps.stars, this.props.stars);
             if (newStars) {
                 this.updateCatalog();
             }
             if (!sameValue(prevProps.shapes, this.props.shapes)) {
-                this.drawShapes(this.state.aladinInstance);
+                this.drawShapes(this.aladin);
             }
 
             if (newStars || prevProps.selectedStar !== this.props.selectedStar) {
@@ -175,12 +175,13 @@ class AladinLiteReactComponent extends Component {
         cat.onClick = this.handleStarClick;
         aladin.on('click', this.handleFieldClick);
 
-        this.setState({ catalog: cat });
-        this.setState({ aladinInstance: aladin });
+        this.catalog = cat;
+        this.aladin = aladin;
+        this.updateSelectedStar(); // a star chosen before Aladin was ready
     }
 
     updateCatalog() {
-        const { catalog } = this.state;
+        const catalog = this.catalog;
         catalog.removeAll();
         this.fillCatalog(catalog);
         catalog.reportChange(); // removeAll alone does not redraw
@@ -217,16 +218,16 @@ class AladinLiteReactComponent extends Component {
 
     updateSelectedStar() {
         const { selectedStar } = this.props;
-        if (this.state.aladinInstance && selectedStar) {
-            const sources = this.state.catalog.sources;
+        if (this.aladin && selectedStar) {
+            const sources = this.catalog.sources;
             var selectedSource = sources.find(source => source.data && source.data.name === selectedStar.name);
-            if (this.state.selectedStar) {
-                this.state.selectedStar.deselect();
-                this.setState({ selectedStar: null })
+            if (this.selectedSource) {
+                this.selectedSource.deselect();
+                this.selectedSource = null;
             }
             if (selectedSource) {
                 selectedSource.select();
-                this.setState({ selectedStar: selectedSource });
+                this.selectedSource = selectedSource;
             }
         }
     }
