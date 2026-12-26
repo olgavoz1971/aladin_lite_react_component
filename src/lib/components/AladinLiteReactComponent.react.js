@@ -23,6 +23,28 @@ function makeSurvey(survey) {
     );
 }
 
+// Aladin Lite v2 draws a HEALPix cell as a straight-edged shape between its corners.
+// Cells of order 0-2 (tens of degrees) then show holes and streaks; cells of order 3
+// (about 7 degrees) and smaller are drawn right. Larger cells are split into their
+// order-3 children first: the same area, drawn correctly.
+const MOC_MIN_ORDER = 3;
+
+function splitMocCells(json) {
+    const out = {};
+    Object.keys(json || {}).forEach(key => {
+        const order = parseInt(key, 10);
+        const to = Math.max(order, MOC_MIN_ORDER);
+        const n = Math.pow(4, to - order);
+        const cells = out[to] || (out[to] = []);
+        json[key].forEach(cell => {
+            for (let k = 0; k < n; k += 1) {
+                cells.push(cell * n + k);
+            }
+        });
+    });
+    return out;
+}
+
 function sameValue(first, second) {
     return JSON.stringify(first) === JSON.stringify(second);
 }
@@ -104,6 +126,7 @@ class AladinLiteReactComponent extends Component {
         this.handleFieldClick = this.handleFieldClick.bind(this);
         this.handleDoubleClick = this.handleDoubleClick.bind(this);
         this.overlays = {}; // one Aladin overlay per colour and line width
+        this.mocLayers = {}; // one MOC layer per name: {layer, spec}
         // Kept on the object, not in React state: state is applied later, and props that
         // arrive in between would find no Aladin and never be drawn.
         this.aladin = null;
@@ -144,6 +167,9 @@ class AladinLiteReactComponent extends Component {
             if (!sameValue(prevProps.shapes, this.props.shapes)) {
                 this.drawShapes(this.aladin);
             }
+            if (!sameValue(prevProps.moc, this.props.moc)) {
+                this.drawMoc(this.aladin);
+            }
 
             if (newStars || prevProps.selectedStar !== this.props.selectedStar) {
                 this.updateSelectedStar();
@@ -171,6 +197,7 @@ class AladinLiteReactComponent extends Component {
 
         aladin.addCatalog(cat);
         this.fillCatalog(cat);
+        this.drawMoc(aladin);
         this.drawShapes(aladin);
         cat.onClick = this.handleStarClick;
         aladin.on('click', this.handleFieldClick);
@@ -214,6 +241,31 @@ class AladinLiteReactComponent extends Component {
                 this.overlays[key].add(A.polyline(shape.points, style));
             }
         });
+    }
+
+    // Aladin Lite v2 cannot remove one MOC layer, only hide it. So there is one layer per
+    // name: the current one is shown and the others are hidden, to be shown again later.
+    drawMoc(aladin) {
+        const moc = this.props.moc;
+        Object.values(this.mocLayers).forEach(item => item.layer.hide());
+        if (!moc || !moc.json) {
+            return;
+        }
+        const name = moc.name || 'Coverage';
+        const spec = JSON.stringify(moc);
+        let item = this.mocLayers[name];
+        if (!item || item.spec !== spec) {
+            const layer = A.MOCFromJSON(splitMocCells(moc.json), {
+                name,
+                color: moc.color || '#ffcc00',
+                opacity: moc.opacity === undefined ? 0.3 : moc.opacity,
+                lineWidth: 1,
+            });
+            aladin.addMOC(layer);
+            item = {layer, spec};
+            this.mocLayers[name] = item;
+        }
+        item.layer.show();
     }
 
     updateSelectedStar() {
@@ -284,6 +336,7 @@ AladinLiteReactComponent.defaultProps = {
     target: '03 47 00.00 +24 07 00.0',
     stars: [],
     shapes: [],
+    moc: null,
     survey: null,
     fov: 2,
     selectedStar: null,
@@ -351,6 +404,31 @@ AladinLiteReactComponent.propTypes = {
          */
         lineWidth: PropTypes.number,
     })),
+
+    /**
+     * A sky area (IVOA MOC) drawn under the stars and shapes, for example the coverage of a
+     * survey. A new value replaces the old one; null draws none. Cells larger than order 3
+     * are split before drawing, because Aladin Lite v2 draws them wrong.
+     */
+    moc: PropTypes.shape({
+        /**
+         * MOC in the JSON serialisation (IVOA MOC 2.0): order (as text) to a list of
+         * NESTED HEALPix cell numbers, ICRS.
+         */
+        json: PropTypes.objectOf(PropTypes.arrayOf(PropTypes.number)).isRequired,
+        /**
+         * Layer name; the layer of a name is kept and shown again when the name returns.
+         */
+        name: PropTypes.string,
+        /**
+         * CSS colour, '#ffcc00' if not given.
+         */
+        color: PropTypes.string,
+        /**
+         * 0 to 1, 0.3 if not given.
+         */
+        opacity: PropTypes.number,
+    }),
 
     /**
      * Sky image: a HiPS given by its address. Without it DSS coloured of China-VO is shown.

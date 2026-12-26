@@ -34,7 +34,8 @@ module.exports = (env, argv) => {
 
     const entry = overrides.entry || {main: './src/lib/index.js'};
 
-    const devtool = overrides.devtool || 'source-map';
+    // false: the SourceMapDevToolPlugin below writes the .map; a devtool would write a second one.
+    const devtool = overrides.devtool || false;
 
     const externals = ('externals' in overrides) ? overrides.externals : ({
         react: 'React',

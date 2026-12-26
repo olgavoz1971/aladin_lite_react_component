@@ -2,6 +2,20 @@
 
 aladin lite react component is a Dash component library.
 
+## Version 0.0.8
+
+- `moc` draws a sky area (IVOA MOC, JSON serialisation), for example the coverage of a
+  survey. A new value replaces the old one; `None` draws none. Optional: older pages work as before.
+- Aladin Lite v2 draws large HEALPix cells (order 0-2) with holes and streaks, so cells larger
+  than order 3 are split into their order-3 children first. The area is the same.
+
+```python
+AladinLiteReactComponent(
+    target='203.73 26.45', fov=60,
+    moc={'name': 'ZTF', 'json': {'1': [17, 18, 19], '2': [65, 66, 67]}, 'color': '#ffcc00', 'opacity': 0.3},
+)
+```
+
 ## Version 0.0.7
 
 - Fix: `stars`, `shapes` or `selectedStar` given while Aladin was still loading were sometimes

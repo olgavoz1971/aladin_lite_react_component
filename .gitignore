@@ -3,3 +3,14 @@ __pycache__/
 *.egg-info/
 build/
 dist/
+# R and Julia packages written by "npm run build" (build:backends); only Python is used.
+R/
+man/
+inst/
+deps/
+DESCRIPTION
+NAMESPACE
+.Rbuildignore
+Project.toml
+src/jl/
+src/AladinLiteReactComponent.jl
