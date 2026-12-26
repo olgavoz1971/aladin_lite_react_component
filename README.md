@@ -2,6 +2,11 @@
 
 aladin lite react component is a Dash component library.
 
+## Version 0.0.10
+
+- A page can hold more than one map: every map draws into its own div
+  (`aladin-lite-div-<id>-<n>`), not into one fixed `aladin-lite-div`.
+
 ## Version 0.0.9
 
 - `showCooGrid` draws the RA and Dec grid lines; it can change while the map is open.

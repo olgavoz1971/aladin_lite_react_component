@@ -156,6 +156,15 @@ function loadAladinLite() {
     return window.__aladinLiteReady;
 }
 
+// Every map has its own div, so that a page can hold more than one.
+let mapCount = 0;
+
+function mapDivId(id) {
+    mapCount += 1;
+    const name = String(id === undefined ? 'map' : id).replace(/[^A-Za-z0-9_-]/g, '_');
+    return `aladin-lite-div-${name}-${mapCount}`;
+}
+
 class AladinLiteReactComponent extends Component {
     constructor(props) {
         super(props);
@@ -164,6 +173,7 @@ class AladinLiteReactComponent extends Component {
         this.handleFieldClick = this.handleFieldClick.bind(this);
         this.handleDoubleClick = this.handleDoubleClick.bind(this);
         this.overlays = {}; // one Aladin overlay per colour and line width
+        this.divId = mapDivId(props.id);
         this.mocLayers = {}; // one MOC layer per name: {layer, spec}
         this.graticuleOverlay = null; // lines of our own grid
         this.graticuleLabels = null; // its labels: a catalogue of invisible markers
@@ -236,7 +246,7 @@ class AladinLiteReactComponent extends Component {
             target: target,
             log: false,
         };
-        let aladin = A.aladin('#aladin-lite-div', params);
+        let aladin = A.aladin(`#${this.divId}`, params);
         var cat = A.catalog({
                         name: 'Stars',
                         sourceSize: 12,
@@ -402,7 +412,7 @@ class AladinLiteReactComponent extends Component {
         const { width, height } = this.props;
         return (
             <div
-                id='aladin-lite-div'
+                id={this.divId}
                 style={{ width: `${width}px`, height: `${height}px` }}
             ></div>
         );
