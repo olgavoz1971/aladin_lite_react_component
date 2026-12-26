@@ -29,6 +29,10 @@ Keyword arguments:
 - id (string; optional):
     The ID used to identify this component in Dash callbacks.
 
+- allowFullZoomout (boolean; default False):
+    Lets the field of view grow beyond 180 degrees (v2 option of the
+    same name). Read once, when the map starts.
+
 - clickedCoordinates (dict; optional)
 
     `clickedCoordinates` is a dict with keys:
@@ -47,6 +51,11 @@ Keyword arguments:
 
 - fov (number; default 2):
     The FOV of the display.
+
+- graticule (number; optional):
+    Our own RA and Dec lines with labels, every so many degrees (for
+    example 30), at any field of view; None draws none. v2's own grid
+    (showCooGrid) stops above 60 degrees.
 
 - height (number; default 500):
     Aladin window height.
@@ -106,6 +115,9 @@ Keyword arguments:
 
     - lineWidth (number; optional):
         Pixels, 2 if not given.
+
+- showCooGrid (boolean; default False):
+    Draws the RA and Dec grid lines. Can change while the map is open.
 
 - stars (list of dicts; optional):
     list of Marked objects. A new list replaces the old one without a
@@ -226,15 +238,18 @@ Keyword arguments:
         stars: typing.Optional[typing.Sequence["Stars"]] = None,
         shapes: typing.Optional[typing.Sequence["Shapes"]] = None,
         moc: typing.Optional["Moc"] = None,
+        showCooGrid: typing.Optional[bool] = None,
+        graticule: typing.Optional[NumberType] = None,
+        allowFullZoomout: typing.Optional[bool] = None,
         survey: typing.Optional["Survey"] = None,
         selectedStar: typing.Optional["SelectedStar"] = None,
         clickedCoordinates: typing.Optional["ClickedCoordinates"] = None,
         doubleClickedCoordinates: typing.Optional["DoubleClickedCoordinates"] = None,
         **kwargs
     ):
-        self._prop_names = ['id', 'clickedCoordinates', 'doubleClickedCoordinates', 'fov', 'height', 'moc', 'selectedStar', 'shapes', 'stars', 'survey', 'target', 'width']
+        self._prop_names = ['id', 'allowFullZoomout', 'clickedCoordinates', 'doubleClickedCoordinates', 'fov', 'graticule', 'height', 'moc', 'selectedStar', 'shapes', 'showCooGrid', 'stars', 'survey', 'target', 'width']
         self._valid_wildcard_attributes =            []
-        self.available_properties = ['id', 'clickedCoordinates', 'doubleClickedCoordinates', 'fov', 'height', 'moc', 'selectedStar', 'shapes', 'stars', 'survey', 'target', 'width']
+        self.available_properties = ['id', 'allowFullZoomout', 'clickedCoordinates', 'doubleClickedCoordinates', 'fov', 'graticule', 'height', 'moc', 'selectedStar', 'shapes', 'showCooGrid', 'stars', 'survey', 'target', 'width']
         self.available_wildcard_properties =            []
         _explicit_args = kwargs.pop('_explicit_args')
         _locals = locals()

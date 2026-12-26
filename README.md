@@ -2,6 +2,14 @@
 
 aladin lite react component is a Dash component library.
 
+## Version 0.0.9
+
+- `showCooGrid` draws the RA and Dec grid lines; it can change while the map is open.
+- `allowFullZoomout` lets the field of view grow beyond 180 degrees (read when the map starts).
+- `graticule` draws labelled RA and Dec lines every so many degrees (for example 30) at any
+  field of view, since v2's own grid stops above 60 degrees.
+- All three are optional and off by default, as before.
+
 ## Version 0.0.8
 
 - `moc` draws a sky area (IVOA MOC, JSON serialisation), for example the coverage of a

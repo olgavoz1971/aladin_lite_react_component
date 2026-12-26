@@ -45,6 +45,44 @@ function splitMocCells(json) {
     return out;
 }
 
+// Our own RA/Dec grid: v2 draws its grid (showCooGrid) only up to a 60 degree field.
+const GRATICULE_COLOR = '#c8c8ff';
+const GRATICULE_POINT_STEP = 2; // degrees between the points of one line
+
+function range(start, stop, step) {
+    const out = [];
+    for (let value = start; value <= stop + 1e-9; value += step) {
+        out.push(value);
+    }
+    return out;
+}
+
+function raLabel(ra) {
+    const hours = ra / 15;
+    return Number.isInteger(hours) ? `${hours}h` : `${ra}°`;
+}
+
+function decLabel(dec) {
+    return dec > 0 ? `+${dec}°` : `${dec}°`;
+}
+
+// Lines and labels of a grid with the given step in degrees.
+function graticule(step) {
+    const lines = [];
+    const labels = [];
+    const decs = range(-90 + step, 90 - step, step).filter(dec => Math.abs(dec) < 90);
+    range(0, 360 - step, step).forEach(ra => {
+        lines.push(range(-90, 90, GRATICULE_POINT_STEP).map(dec => [ra, dec]));
+        labels.push({ra, dec: 0, text: raLabel(ra)});
+    });
+    decs.forEach(dec => {
+        lines.push(range(0, 360, GRATICULE_POINT_STEP).map(ra => [ra, dec]));
+        // Dec labels on four meridians, so that every hemisphere shows some.
+        [0, 90, 180, 270].forEach(ra => labels.push({ra, dec, text: decLabel(dec)}));
+    });
+    return {lines, labels};
+}
+
 function sameValue(first, second) {
     return JSON.stringify(first) === JSON.stringify(second);
 }
@@ -127,6 +165,8 @@ class AladinLiteReactComponent extends Component {
         this.handleDoubleClick = this.handleDoubleClick.bind(this);
         this.overlays = {}; // one Aladin overlay per colour and line width
         this.mocLayers = {}; // one MOC layer per name: {layer, spec}
+        this.graticuleOverlay = null; // lines of our own grid
+        this.graticuleLabels = null; // its labels: a catalogue of invisible markers
         // Kept on the object, not in React state: state is applied later, and props that
         // arrive in between would find no Aladin and never be drawn.
         this.aladin = null;
@@ -167,8 +207,15 @@ class AladinLiteReactComponent extends Component {
             if (!sameValue(prevProps.shapes, this.props.shapes)) {
                 this.drawShapes(this.aladin);
             }
+            if (prevProps.showCooGrid !== this.props.showCooGrid) {
+                // v2 has no public call for this; its View has one.
+                this.aladin.view.setShowGrid(Boolean(this.props.showCooGrid));
+            }
             if (!sameValue(prevProps.moc, this.props.moc)) {
                 this.drawMoc(this.aladin);
+            }
+            if (prevProps.graticule !== this.props.graticule) {
+                this.drawGraticule(this.aladin);
             }
 
             if (newStars || prevProps.selectedStar !== this.props.selectedStar) {
@@ -178,10 +225,12 @@ class AladinLiteReactComponent extends Component {
     }
 
     scriptLoaded() {
-        const {target, fov, survey} = this.props;
+        const {target, fov, survey, showCooGrid, allowFullZoomout} = this.props;
         const params = {
             survey: makeSurvey(survey),
             showReticle: true,
+            showCooGrid: Boolean(showCooGrid),
+            allowFullZoomout: Boolean(allowFullZoomout),
             showSimbadPointerControl: false,
             fov: fov,
             target: target,
@@ -198,6 +247,7 @@ class AladinLiteReactComponent extends Component {
         aladin.addCatalog(cat);
         this.fillCatalog(cat);
         this.drawMoc(aladin);
+        this.drawGraticule(aladin);
         this.drawShapes(aladin);
         cat.onClick = this.handleStarClick;
         aladin.on('click', this.handleFieldClick);
@@ -266,6 +316,36 @@ class AladinLiteReactComponent extends Component {
             this.mocLayers[name] = item;
         }
         item.layer.show();
+    }
+
+    // Our own grid, at any field of view. The overlay and the label catalogue are made once
+    // and emptied when the step changes (v2 cannot remove them).
+    drawGraticule(aladin) {
+        if (!this.graticuleOverlay) {
+            this.graticuleOverlay = A.graphicOverlay({name: 'RA, Dec lines', color: GRATICULE_COLOR, lineWidth: 1});
+            aladin.addOverlay(this.graticuleOverlay);
+            this.graticuleLabels = A.catalog({
+                name: 'RA, Dec labels',
+                // Transparent markers; v2 fails below size 2 (a negative circle radius).
+                sourceSize: 8,
+                color: 'rgba(0, 0, 0, 0)',
+                displayLabel: true,
+                labelColumn: 'text',
+                labelColor: GRATICULE_COLOR,
+                labelFont: '12px sans-serif',
+            });
+            aladin.addCatalog(this.graticuleLabels);
+        }
+        this.graticuleOverlay.removeAll();
+        this.graticuleLabels.removeAll();
+        const step = this.props.graticule;
+        if (step && step > 0) {
+            const {lines, labels} = graticule(step);
+            lines.forEach(points => this.graticuleOverlay.add(A.polyline(points)));
+            this.graticuleLabels.addSources(labels.map(item => A.source(item.ra, item.dec, {text: item.text})));
+        }
+        this.graticuleOverlay.reportChange();
+        this.graticuleLabels.reportChange();
     }
 
     updateSelectedStar() {
@@ -338,6 +418,9 @@ AladinLiteReactComponent.defaultProps = {
     shapes: [],
     moc: null,
     survey: null,
+    showCooGrid: false,
+    graticule: null,
+    allowFullZoomout: false,
     fov: 2,
     selectedStar: null,
     clickedCoordinates: null,
@@ -429,6 +512,23 @@ AladinLiteReactComponent.propTypes = {
          */
         opacity: PropTypes.number,
     }),
+
+    /**
+     * Draws the RA and Dec grid lines. Can change while the map is open.
+     */
+    showCooGrid: PropTypes.bool,
+
+    /**
+     * Our own RA and Dec lines with labels, every so many degrees (for example 30), at any
+     * field of view; null draws none. v2's own grid (showCooGrid) stops above 60 degrees.
+     */
+    graticule: PropTypes.number,
+
+    /**
+     * Lets the field of view grow beyond 180 degrees (v2 option of the same name). Read
+     * once, when the map starts.
+     */
+    allowFullZoomout: PropTypes.bool,
 
     /**
      * Sky image: a HiPS given by its address. Without it DSS coloured of China-VO is shown.
